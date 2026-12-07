@@ -53,6 +53,9 @@ Para recrearla desde cero en otro proyecto: **SQL Editor → New query**, pegar 
 y repetir con `database/02_datos_prueba.sql`. (El script 1 borra las tablas si ya existen.)
 
 ### 2. Configurar y arrancar
+
+**Forma rápida en Windows:** con el archivo `.env` en la carpeta, doble clic en `INICIAR.bat`. Instala lo necesario, enciende los servicios y abre Swagger.
+
 ```bash
 npm install
 cp .env.example .env        # en Windows: copy .env.example .env

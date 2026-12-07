@@ -22,17 +22,43 @@ if (!config.databaseUrl) {
   process.exit(1);
 }
 
-const esLocal = /localhost|127\.0\.0\.1/.test(config.databaseUrl);
-const pool = new Pool({
-  connectionString: config.databaseUrl,
-  ssl: esLocal ? false : { rejectUnauthorized: false }, // Supabase exige SSL
-  max: 5
-});
+// Se puede dar más de una cadena de conexión separada por comas (por ejemplo, dos
+// servidores del pooler de Supabase). Se usa la primera que responda.
+const candidatas = config.databaseUrl.split(',').map((u) => u.trim()).filter(Boolean);
+let pool = null;
+
+function crearPool(url) {
+  const esLocal = /localhost|127\.0\.0\.1/.test(url);
+  return new Pool({
+    connectionString: url,
+    ssl: esLocal ? false : { rejectUnauthorized: false }, // Supabase exige SSL
+    max: 5
+  });
+}
+
+async function obtenerPool() {
+  if (pool) return pool;
+  let ultimo;
+  for (const url of candidatas) {
+    const p = crearPool(url);
+    try {
+      await p.query('select 1');
+      pool = p;
+      return pool;
+    } catch (e) {
+      ultimo = e;
+      await p.end().catch(() => {});
+    }
+  }
+  console.error('No se pudo conectar a la base de datos:', ultimo && ultimo.message);
+  throw ultimo;
+}
 
 // query('select ... where id = $1', [id]) -> filas
 async function query(sql, params = []) {
-  const r = await pool.query(sql, params);
+  const p = await obtenerPool();
+  const r = await p.query(sql, params);
   return r.rows;
 }
 
-module.exports = { query, pool, isoBogota };
+module.exports = { query, isoBogota };
