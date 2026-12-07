@@ -1,0 +1,24 @@
+{
+  "name": "sentir-backend",
+  "version": "1.0.0",
+  "description": "Backend SOA de SENTIR: API Gateway y servicios Usuarios, Personas, Emergencias y Consulta",
+  "main": "start-all.js",
+  "scripts": {
+    "start": "node start-all.js",
+    "gateway": "node gateway/index.js",
+    "usuarios": "node services/usuarios/index.js",
+    "personas": "node services/personas/index.js",
+    "emergencias": "node services/emergencias/index.js",
+    "consulta": "node services/consulta/index.js",
+    "test": "node tests/pruebas.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1",
+    "swagger-ui-express": "^5.0.1"
+  }
+}
