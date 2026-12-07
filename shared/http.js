@@ -59,6 +59,8 @@ function manejarErrores(app) {
       codigo: err.codigo || 'ERROR_INTERNO',
       mensaje: status === 500 ? 'Ocurrió un error interno' : err.message,
       detalles: err.detalles,
+      // En desarrollo se muestra la causa técnica de los errores 500 para poder depurarlos
+      detalle_tecnico: status === 500 && process.env.NODE_ENV !== 'production' ? err.message : undefined,
       correlation_id: req.correlationId
     });
   });

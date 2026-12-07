@@ -24,13 +24,19 @@ if (!config.databaseUrl) {
 
 // Se puede dar más de una cadena de conexión separada por comas (por ejemplo, dos
 // servidores del pooler de Supabase). Se usa la primera que responda.
-const candidatas = config.databaseUrl.split(',').map((u) => u.trim()).filter(Boolean);
+const base = config.databaseUrl.split(',').map((u) => u.trim()).filter(Boolean);
+// Supabase reparte los proyectos entre varios servidores del pooler (aws-0, aws-1, aws-2...).
+// Si la cadena usa uno de ellos, también se prueban los otros por si el proyecto está en otro.
+const candidatas = [...new Set(base.flatMap((u) => /aws-\d-/.test(u)
+  ? [u.replace(/aws-\d-/, "aws-2-"), u, ...[0, 1, 3].map((n) => u.replace(/aws-\d-/, `aws-${n}-`))]
+  : [u]))];
 let pool = null;
 
 function crearPool(url) {
   const esLocal = /localhost|127\.0\.0\.1/.test(url);
   return new Pool({
     connectionString: url,
+    connectionTimeoutMillis: 8000,
     ssl: esLocal ? false : { rejectUnauthorized: false }, // Supabase exige SSL
     max: 5
   });
@@ -38,20 +44,23 @@ function crearPool(url) {
 
 async function obtenerPool() {
   if (pool) return pool;
-  let ultimo;
+  const errores = [];
   for (const url of candidatas) {
     const p = crearPool(url);
+    const host = (url.split('@')[1] || '').split('/')[0];
     try {
       await p.query('select 1');
+      console.log(`Base de datos conectada (${host})`);
       pool = p;
       return pool;
     } catch (e) {
-      ultimo = e;
+      errores.push(`${host}: ${e.message}`);
       await p.end().catch(() => {});
     }
   }
-  console.error('No se pudo conectar a la base de datos:', ultimo && ultimo.message);
-  throw ultimo;
+  const error = new Error('No se pudo conectar a la base de datos -> ' + errores.join(' | '));
+  console.error(error.message);
+  throw error;
 }
 
 // query('select ... where id = $1', [id]) -> filas
