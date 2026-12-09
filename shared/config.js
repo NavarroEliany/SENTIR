@@ -7,7 +7,7 @@ const config = {
   jwtExpira: process.env.JWT_EXPIRA || '8h',
   internalKey: process.env.INTERNAL_KEY || 'clave-interna-sentir',
   puertos: {
-    gateway: Number(process.env.PORT_GATEWAY || 3000),
+    gateway: Number(process.env.PORT || process.env.PORT_GATEWAY || 3000),
     usuarios: Number(process.env.PORT_USUARIOS || 3001),
     personas: Number(process.env.PORT_PERSONAS || 3002),
     emergencias: Number(process.env.PORT_EMERGENCIAS || 3003),
