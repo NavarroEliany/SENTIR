@@ -83,7 +83,7 @@ app.use('/api/v1', express.raw({ type: '*/*', limit: '2mb' }), async (req, res) 
       method: req.method,
       headers,
       body: ['GET', 'HEAD'].includes(req.method) || !Buffer.isBuffer(req.body) || !req.body.length ? undefined : req.body,
-      signal: AbortSignal.timeout(5000) // timeout de 5 s en el gateway
+      signal: AbortSignal.timeout(Number(process.env.GATEWAY_TIMEOUT_MS || 20000)) // 20 s: en Render el primer pedido tras dormir tarda más
     });
     res.status(r.status);
     const tipo = r.headers.get('content-type');

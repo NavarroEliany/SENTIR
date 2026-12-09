@@ -25,25 +25,45 @@ if (!config.databaseUrl) {
 // Se puede dar más de una cadena de conexión separada por comas (por ejemplo, dos
 // servidores del pooler de Supabase). Se usa la primera que responda.
 const base = config.databaseUrl.split(',').map((u) => u.trim()).filter(Boolean);
-// Supabase reparte los proyectos entre varios servidores del pooler (aws-0, aws-1, aws-2...).
-// Si la cadena usa uno de ellos, también se prueban los otros por si el proyecto está en otro.
-const candidatas = [...new Set(base.flatMap((u) => /aws-\d-/.test(u)
-  ? [u.replace(/aws-\d-/, "aws-2-"), u, ...[0, 1, 3].map((n) => u.replace(/aws-\d-/, `aws-${n}-`))]
-  : [u]))];
+
+// Variantes de una cadena de Supabase. La "Direct connection" (db.<ref>.supabase.co) solo
+// funciona con IPv6, que muchos servidores (como Render) no tienen; por eso también se prueba
+// el pooler (aws-N-us-east-1.pooler.supabase.com, usuario <rol>.<ref>), que funciona con IPv4.
+function variantes(u) {
+  const out = [];
+  const directa = u.match(/^postgres(?:ql)?:\/\/([^:@]+):([^@]*)@db\.([a-z0-9]+)\.supabase\.co:\d+\/(\w+)/);
+  if (directa) {
+    const [, usuario, clave, ref, base] = directa;
+    for (const n of [2, 0, 1]) out.push(`postgresql://${usuario}.${ref}:${clave}@aws-${n}-us-east-1.pooler.supabase.com:5432/${base}`);
+    out.push(u);
+    return out;
+  }
+  if (/aws-\d-/.test(u)) {
+    return [u.replace(/aws-\d-/, 'aws-2-'), u, ...[0, 1, 3].map((n) => u.replace(/aws-\d-/, `aws-${n}-`))];
+  }
+  return [u];
+}
+const candidatas = [...new Set(base.flatMap(variantes))];
 let pool = null;
 
 function crearPool(url) {
   const esLocal = /localhost|127\.0\.0\.1/.test(url);
   return new Pool({
     connectionString: url,
-    connectionTimeoutMillis: 8000,
+    connectionTimeoutMillis: 6000,
     ssl: esLocal ? false : { rejectUnauthorized: false }, // Supabase exige SSL
     max: 5
   });
 }
 
-async function obtenerPool() {
-  if (pool) return pool;
+let conectando = null;
+function obtenerPool() {
+  if (pool) return Promise.resolve(pool);
+  if (!conectando) conectando = conectar().finally(() => { conectando = null; });
+  return conectando;
+}
+
+async function conectar() {
   const errores = [];
   for (const url of candidatas) {
     const p = crearPool(url);
@@ -69,5 +89,8 @@ async function query(sql, params = []) {
   const r = await p.query(sql, params);
   return r.rows;
 }
+
+// Se conecta apenas arranca el servicio, para que el primer pedido no espere
+obtenerPool().catch(() => {});
 
 module.exports = { query, isoBogota };
